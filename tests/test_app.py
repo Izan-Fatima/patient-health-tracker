@@ -297,9 +297,13 @@ class PatientHealthTrackerTests(unittest.TestCase):
         self.assertEqual(r_forbid.status_code, 404)
 
     def test_vercel_entrypoint_imports(self) -> None:
-        from api.index import app as vercel_app
+        import json
 
-        self.assertIs(vercel_app, app)
+        vercel_cfg = json.loads(
+            (Path(__file__).resolve().parent.parent / "vercel.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("app/main.py", vercel_cfg.get("functions", {}))
+        self.assertNotIn("rewrites", vercel_cfg)
 
 
 if __name__ == "__main__":
