@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Upload Lab Report - {{ patient.full_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="section-kicker">Document Import</div>
+      <h1 class="page-title">Upload Lab Report (PDF / Image)</h1>
+      <p class="page-subtitle">Patient: <strong>{{ patient.full_name }}</strong></p>
+    </div>
+    <div class="action-bar">
+      <a href="/patients/{{ patient.id }}" class="btn">Back to Dashboard</a>
+      <a href="/patients/{{ patient.id }}/add" class="btn">Manual Entry / CSV</a>
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <!-- Step 1: Upload Form -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Upload Report File</h2>
+    </div>
+    <p class="page-subtitle" style="margin-bottom: 12px;">
+      Upload a lab report PDF or photo (PNG, JPG, WEBP). Files are stored privately under your account.
+      Text-based PDFs are parsed automatically; images and scanned PDFs display side-by-side so you can verify or enter values.
+    </p>
+    <form method="post" action="/patients/{{ patient.id }}/upload" enctype="multipart/form-data">
+      <div class="form-row">
+        <label for="report_file">Choose PDF or Image Report (max 10 MB)</label>
+        <input id="report_file" name="report_file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" required>
+      </div>
+      <div class="action-bar">
+        <button type="submit" class="btn btn-primary">Upload &amp; Inspect Report</button>
+        <a href="/sample-report.pdf" class="btn btn-sm">Download Sample Lab Report (.pdf)</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- Step 2: Side-by-Side Preview & Review Table -->
+  {% if review_report and inspection %}
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Review Extracted Results: {{ review_report.original_filename }}</h2>
+    </div>
+    <div class="alert-info" role="status">{{ inspection.message }}</div>
+
+    <div class="grid-2" style="align-items: start;">
+      <!-- Left: Private Document Preview -->
+      <div>
+        <h3 style="margin: 0 0 8px; font-size: 14.5px;">Document Preview</h3>
+        {% if inspection.kind == "pdf" %}
+        <iframe
+          class="preview-frame"
+          src="/patients/{{ patient.id }}/reports/{{ review_report.id }}/file"
+          title="Uploaded PDF report preview"
+        ></iframe>
+        {% else %}
+        <img
+          class="preview-image"
+          src="/patients/{{ patient.id }}/reports/{{ review_report.id }}/file"
+          alt="Uploaded lab report preview"
+        >
+        {% endif %}
+        <div class="help-text" style="margin-top: 6px;">
+          <a href="/patients/{{ patient.id }}/reports/{{ review_report.id }}/file" target="_blank" rel="noopener">
+            Open file in new tab
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Editable Lab Rows -->
+      <div>
+        <h3 style="margin: 0 0 8px; font-size: 14.5px;">Verify &amp; Save Lab Values</h3>
+        <form method="post" action="/patients/{{ patient.id }}/upload/{{ review_report.id }}/confirm">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Test Name</th>
+                  <th>Value</th>
+                  <th>Unit</th>
+                  <th>Date</th>
+                  <th>Min</th>
+                  <th>Max</th>
+                  <th>Target</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="report-rows-body">
+                {% if inspection.rows %}
+                  {% for row in inspection.rows %}
+                  <tr>
+                    <td><input name="test_name" type="text" value="{{ row.test_name }}" required style="min-width: 130px;"></td>
+                    <td><input name="value" type="number" step="any" value="{{ row.value }}" required style="min-width: 75px;"></td>
+                    <td><input name="unit" type="text" value="{{ row.unit }}" required style="min-width: 70px;"></td>
+                    <td><input name="test_date" type="date" value="{{ row.test_date }}" required></td>
+                    <td><input name="ref_low" type="number" step="any" value="{{ row.ref_low if row.ref_low is not none else '' }}" style="min-width: 65px;"></td>
+                    <td><input name="ref_high" type="number" step="any" value="{{ row.ref_high if row.ref_high is not none else '' }}" style="min-width: 65px;"></td>
+                    <td>
+                      <select name="better_direction">
+                        <option value="range" {% if row.better_direction == 'range' %}selected{% endif %}>In range</option>
+                        <option value="lower" {% if row.better_direction == 'lower' %}selected{% endif %}>Lower</option>
+                        <option value="higher" {% if row.better_direction == 'higher' %}selected{% endif %}>Higher</option>
+                      </select>
+                    </td>
+                    <td><button type="button" class="btn btn-danger-outline remove-row-btn">Remove</button></td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td><input name="test_name" type="text" list="standard-test-names" placeholder="e.g., Fasting Glucose" required style="min-width: 130px;"></td>
+                    <td><input name="value" type="number" step="any" placeholder="95" required style="min-width: 75px;"></td>
+                    <td><input name="unit" type="text" placeholder="mg/dL" required style="min-width: 70px;"></td>
+                    <td><input name="test_date" type="date" value="{{ today }}" required></td>
+                    <td><input name="ref_low" type="number" step="any" placeholder="70" style="min-width: 65px;"></td>
+                    <td><input name="ref_high" type="number" step="any" placeholder="99" style="min-width: 65px;"></td>
+                    <td>
+                      <select name="better_direction">
+                        <option value="range">In range</option>
+                        <option value="lower">Lower</option>
+                        <option value="higher">Higher</option>
+                      </select>
+                    </td>
+                    <td><button type="button" class="btn btn-danger-outline remove-row-btn">Remove</button></td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-bar" style="margin-top: 12px;">
+            <button type="button" id="add-report-row-btn" class="btn btn-sm">+ Add Row</button>
+            <button type="submit" class="btn btn-primary">Save Verified Results</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <datalist id="standard-test-names">
+    {% for spec in standard_tests %}
+    <option value="{{ spec.name }}"></option>
+    {% endfor %}
+  </datalist>
+
+  <template id="report-row-template">
+    <tr>
+      <td><input name="test_name" type="text" list="standard-test-names" placeholder="Test name" required style="min-width: 130px;"></td>
+      <td><input name="value" type="number" step="any" placeholder="0" required style="min-width: 75px;"></td>
+      <td><input name="unit" type="text" placeholder="mg/dL" required style="min-width: 70px;"></td>
+      <td><input name="test_date" type="date" value="{{ today }}" required></td>
+      <td><input name="ref_low" type="number" step="any" style="min-width: 65px;"></td>
+      <td><input name="ref_high" type="number" step="any" style="min-width: 65px;"></td>
+      <td>
+        <select name="better_direction">
+          <option value="range">In range</option>
+          <option value="lower">Lower</option>
+          <option value="higher">Higher</option>
+        </select>
+      </td>
+      <td><button type="button" class="btn btn-danger-outline remove-row-btn">Remove</button></td>
+    </tr>
+  </template>
+  {% endif %}
+
+  <!-- Uploaded Reports History -->
+  {% if reports %}
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Previously Uploaded Reports</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Uploaded</th>
+            <th>Filename</th>
+            <th>Type</th>
+            <th>Saved Results</th>
+            <th>File</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rep in reports %}
+          <tr>
+            <td class="num">{{ rep.uploaded_at[:10] }}</td>
+            <td>{{ rep.original_filename }}</td>
+            <td>{{ rep.content_type }}</td>
+            <td class="num">{{ rep.extracted_count }}</td>
+            <td>
+              <a href="/patients/{{ patient.id }}/reports/{{ rep.id }}/file" target="_blank" rel="noopener" class="btn btn-sm">
+                View File
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.full_name }} Dashboard - Patient Health Tracker{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="chart-header">
+    <div>
+      <div class="section-kicker">Patient Health Record</div>
+      <h1 class="page-title">{{ patient.full_name }}</h1>
+      <div class="meta-strip">
+        <span class="meta-item">DOB: <strong class="num">{{ patient.date_of_birth or "Not set" }}</strong></span>
+        {% if patient.sex %}
+        <span class="meta-item">Sex: <strong>{{ patient.sex }}</strong></span>
+        {% endif %}
+        {% if patient.notes %}
+        <span class="meta-item">Notes: <strong>{{ patient.notes }}</strong></span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="action-bar">
+      <a href="/patients" class="btn">Switch Patient</a>
+      <a href="/patients/{{ patient.id }}/add" class="btn btn-primary">+ Add Result / CSV</a>
+      <a href="/patients/{{ patient.id }}/upload" class="btn">Upload Report (PDF/Image)</a>
+    </div>
+  </div>
+
+  <!-- Visible Disclaimer on Dashboard -->
+  <div class="disclaimer-box" role="note">
+    <strong>Medical Disclaimer:</strong> {{ disclaimer }}
+  </div>
+
+  {% if msg %}
+  <div class="alert-success" role="status">{{ msg }}</div>
+  {% endif %}
+
+  <!-- Top Row: Lab Summary + Daily Water Intake & Reminders -->
+  <div class="grid-dashboard-top">
+    <section class="panel" aria-label="Health Trend Summary">
+      <div class="panel-header">
+        <h2 class="panel-title">Lab Trend Summary</h2>
+        {% if analysis.counts.latest_date %}
+        <span class="help-text num">Latest lab: {{ analysis.counts.latest_date }}</span>
+        {% endif %}
+      </div>
+      <p style="margin: 0; color: var(--ink-secondary);">{{ analysis.summary_text }}</p>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <div class="kpi-label">Tests Tracked</div>
+          <div class="kpi-value">{{ analysis.counts.total_tests }}</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Improving</div>
+          <div class="kpi-value metric-improving">{{ analysis.counts.improving }}</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Stable</div>
+          <div class="kpi-value metric-stable">{{ analysis.counts.stable }}</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Declining</div>
+          <div class="kpi-value metric-declining">{{ analysis.counts.declining }}</div>
+        </div>
+      </div>
+
+      {% if not analysis.tests %}
+      <div class="action-bar" style="margin-top: 14px;">
+        <a href="/patients/{{ patient.id }}/add" class="btn btn-primary">Enter First Lab Result</a>
+        <form method="post" action="/patients/{{ patient.id }}/seed-csv" style="margin: 0;">
+          <button type="submit" class="btn">Seed Sample CSV History</button>
+        </form>
+        <a href="/patients/{{ patient.id }}/upload" class="btn">Upload Lab Report</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Water Intake & Reminders Panel -->
+    <section
+      class="panel"
+      id="water-reminder-panel"
+      aria-label="Water Intake and Reminders"
+      data-patient-name="{{ patient.full_name }}"
+      data-goal-ml="{{ water.daily_goal_ml }}"
+      data-total-ml="{{ water.total_ml }}"
+      data-enabled="{{ 'true' if water.reminders_enabled else 'false' }}"
+      data-due="{{ 'true' if water.reminder_due else 'false' }}"
+      data-next-iso="{{ water.next_reminder_iso }}"
+      data-interval-min="{{ water.interval_minutes }}"
+    >
+      <div class="panel-header">
+        <h2 class="panel-title">Water Intake &amp; Reminders</h2>
+        <span
+          id="water-status-tag"
+          class="water-tag {% if water.status_kind == 'due' %}due{% elif water.status_kind == 'met' %}met{% endif %}"
+        >{{ water.status_label }}</span>
+      </div>
+
+      {% if water.reminder_due %}
+      <div id="water-due-banner" class="reminder-banner" role="status">
+        <span>
+          <strong>Hydration Reminder:</strong> Time to drink water ({{ water.remaining_ml }} mL left to reach {{ water.daily_goal_ml }} mL goal).
+        </span>
+      </div>
+      {% else %}
+      <div id="water-due-banner" class="reminder-banner hidden" role="status">
+        <span>
+          <strong>Hydration Reminder:</strong> Time to drink water ({{ water.remaining_ml }} mL left to reach {{ water.daily_goal_ml }} mL goal).
+        </span>
+      </div>
+      {% endif %}
+
+      <div class="water-progress-row">
+        <span class="water-amount-main">{{ water.total_ml }} mL <span class="water-amount-goal">/ {{ water.daily_goal_ml }} mL today ({{ water.percent }}%)</span></span>
+        <span class="help-text num">
+          {% if water.last_time %}Last: {{ water.last_time }}{% else %}No intake logged today{% endif %}
+        </span>
+      </div>
+      <div class="water-bar-track" aria-hidden="true">
+        <div class="water-bar-fill {% if water.goal_met %}met{% endif %}" style="width: {{ water.percent }}%;"></div>
+      </div>
+
+      <div class="water-quick-row">
+        <form method="post" action="/patients/{{ patient.id }}/water/log" style="margin: 0;">
+          <input type="hidden" name="amount_ml" value="250">
+          <button type="submit" class="btn btn-subtle btn-sm">+250 mL Glass</button>
+        </form>
+        <form method="post" action="/patients/{{ patient.id }}/water/log" style="margin: 0;">
+          <input type="hidden" name="amount_ml" value="500">
+          <button type="submit" class="btn btn-subtle btn-sm">+500 mL Bottle</button>
+        </form>
+        <form method="post" action="/patients/{{ patient.id }}/water/log" class="water-custom-form" style="margin: 0;">
+          <input name="amount_ml" type="number" min="25" max="5000" step="25" placeholder="mL" aria-label="Custom water amount in mL" required>
+          <input name="logged_time" type="hidden" value="{{ current_time_hhmm }}">
+          <button type="submit" class="btn btn-sm">Log</button>
+        </form>
+      </div>
+
+      <div class="action-bar" style="justify-content: space-between;">
+        <span class="help-text">
+          {% if water.reminders_enabled %}
+          Every {{ water.interval_minutes }} min &middot; {{ water.start_time }}–{{ water.end_time }}
+          {% else %}
+          Reminders turned off
+          {% endif %}
+        </span>
+        <button type="button" id="enable-water-alerts-btn" class="btn btn-sm">Enable Browser Alerts</button>
+      </div>
+
+      <details class="water-details">
+        <summary>Reminder Schedule &amp; Today's Log ({{ water_logs | length }})</summary>
+
+        <form method="post" action="/patients/{{ patient.id }}/water/settings" style="margin-top: 10px;">
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="daily_goal_ml">Daily Goal (mL)</label>
+              <input id="daily_goal_ml" name="daily_goal_ml" type="number" min="500" max="6000" step="50" value="{{ water.daily_goal_ml }}">
+            </div>
+            <div class="form-row">
+              <label for="interval_minutes">Remind Every</label>
+              <select id="interval_minutes" name="interval_minutes">
+                <option value="30" {% if water.interval_minutes == 30 %}selected{% endif %}>30 minutes</option>
+                <option value="60" {% if water.interval_minutes == 60 %}selected{% endif %}>1 hour</option>
+                <option value="90" {% if water.interval_minutes == 90 %}selected{% endif %}>90 minutes</option>
+                <option value="120" {% if water.interval_minutes == 120 %}selected{% endif %}>2 hours</option>
+                <option value="180" {% if water.interval_minutes == 180 %}selected{% endif %}>3 hours</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="start_time">Active From</label>
+              <input id="start_time" name="start_time" type="time" value="{{ water.start_time }}">
+            </div>
+            <div class="form-row">
+              <label for="end_time">Active Until</label>
+              <input id="end_time" name="end_time" type="time" value="{{ water.end_time }}">
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="checkbox-label">
+              <input type="checkbox" name="reminders_enabled" {% if water.reminders_enabled %}checked{% endif %}>
+              <span>Enable water intake reminders</span>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Save Reminder Settings</button>
+        </form>
+
+        {% if water_logs %}
+        <ul class="water-log-list">
+          {% for wl in water_logs %}
+          <li class="water-log-item">
+            <span class="num"><strong>{{ wl.amount_ml }} mL</strong> at {{ wl.logged_time }}</span>
+            <form method="post" action="/patients/{{ patient.id }}/water/{{ wl.id }}/delete" style="margin: 0;">
+              <button type="submit" class="btn btn-danger-outline">Remove</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </details>
+    </section>
+  </div>
+
+  <!-- One Chart Per Test Over Time -->
+  {% if analysis.tests %}
+  <section class="grid-2" aria-label="Lab test charts">
+    {% for test in analysis.tests %}
+    <article class="panel">
+      <div class="test-card-header">
+        <div>
+          <h3 class="test-card-title">{{ test.test_name }}</h3>
+          <div class="test-card-meta">
+            Latest: <strong>{{ test.latest_value }} {{ test.unit }}</strong> ({{ test.latest_date }})
+            &middot; Target: {{ test.range_text }}
+          </div>
+        </div>
+        <span class="status-badge {{ test.status_class }}">
+          <span aria-hidden="true">{{ test.status_symbol }}</span>
+          <span>{{ test.status_label }}</span>
+        </span>
+      </div>
+
+      {{ test.svg_chart | safe }}
+
+      <div class="chart-legend">
+        <span><span class="legend-band"></span>Target range</span>
+        <span><span class="legend-dot" style="background-color: #0f5c6e;"></span>In target</span>
+        <span><span class="legend-dot" style="background-color: #b42318;"></span>Outside target</span>
+        <span class="num">{{ test.count }} reading(s) &middot; {{ test.delta_text }}</span>
+      </div>
+
+      <p class="test-detail-note">{{ test.detail }}</p>
+    </article>
+    {% endfor %}
+  </section>
+
+  <!-- Recorded Results Log -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Recorded Lab Results</h2>
+      <form method="post" action="/patients/{{ patient.id }}/seed-csv" style="margin: 0;">
+        <button type="submit" class="btn btn-sm">Seed Sample CSV</button>
+      </form>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Test</th>
+            <th>Value</th>
+            <th>Target Range</th>
+            <th>Source</th>
+            <th>Notes</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in all_results %}
+          <tr>
+            <td class="num">{{ r.test_date }}</td>
+            <td><strong>{{ r.test_name }}</strong></td>
+            <td class="num">{{ "%g"|format(r.value) }} {{ r.unit }}</td>
+            <td class="num">
+              {% if r.ref_low is not none and r.ref_high is not none %}
+                {{ "%g"|format(r.ref_low) }} - {{ "%g"|format(r.ref_high) }} {{ r.unit }}
+              {% elif r.ref_high is not none %}
+                &le; {{ "%g"|format(r.ref_high) }} {{ r.unit }}
+              {% elif r.ref_low is not none %}
+                &ge; {{ "%g"|format(r.ref_low) }} {{ r.unit }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td><span class="source-tag">{{ r.source }}</span></td>
+            <td>{{ r.notes or "—" }}</td>
+            <td>
+              <form method="post" action="/patients/{{ patient.id }}/results/{{ r.id }}/delete" style="margin: 0;">
+                <button type="submit" class="btn btn-danger-outline">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

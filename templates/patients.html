@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Patients - Patient Health Tracker{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="section-kicker">Caregiver Directory</div>
+      <h1 class="page-title">Patient Profiles</h1>
+      <p class="page-subtitle">Select a patient chart to review lab trends and daily hydration reminders.</p>
+    </div>
+  </div>
+
+  {% if msg %}
+  <div class="alert-success" role="status">{{ msg }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if due_patients is defined and due_patients %}
+  <div class="reminder-banner" role="status">
+    <div>
+      <strong>Water Reminder Due:</strong>
+      {% for dp in due_patients %}
+        {{ dp.full_name }} ({{ dp.water.total_ml }} / {{ dp.water.daily_goal_ml }} mL today){% if not loop.last %}, {% endif %}
+      {% endfor %}
+    </div>
+    <div class="action-bar">
+      {% for dp in due_patients[:2] %}
+      <form method="post" action="/patients/{{ dp.id }}/water/log" style="margin: 0;">
+        <input type="hidden" name="amount_ml" value="250">
+        <input type="hidden" name="next_url" value="/patients">
+        <button type="submit" class="btn btn-primary btn-sm">+250 mL for {{ dp.full_name }}</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid-sidebar">
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Registered Patients</h2>
+        <span class="help-text num">{{ patients | length }} profile(s)</span>
+      </div>
+      {% if patients %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>DOB</th>
+              <th>Labs</th>
+              <th>Latest Test</th>
+              <th>Today's Water</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in patients %}
+            <tr>
+              <td>
+                <a href="/patients/{{ p.id }}"><strong>{{ p.full_name }}</strong></a>
+                {% if p.sex %}
+                <div class="help-text">{{ p.sex }}</div>
+                {% endif %}
+              </td>
+              <td class="num">{{ p.date_of_birth or "—" }}</td>
+              <td class="num">{{ p.result_count }}</td>
+              <td class="num">{{ p.last_test_date or "None" }}</td>
+              <td>
+                {% if p.water is defined %}
+                <div class="num" style="font-weight: 600;">{{ p.water.total_ml }} / {{ p.water.daily_goal_ml }} mL</div>
+                <span class="water-tag {% if p.water.status_kind == 'due' %}due{% elif p.water.status_kind == 'met' %}met{% endif %}">
+                  {{ p.water.status_label }}
+                </span>
+                {% else %}
+                —
+                {% endif %}
+              </td>
+              <td>
+                <div class="action-bar">
+                  <a href="/patients/{{ p.id }}" class="btn btn-primary btn-sm">Open Chart</a>
+                  <form method="post" action="/patients/{{ p.id }}/water/log" style="margin: 0;">
+                    <input type="hidden" name="amount_ml" value="250">
+                    <input type="hidden" name="next_url" value="/patients">
+                    <button type="submit" class="btn btn-subtle btn-sm" title="Log 250 mL water">+250 mL</button>
+                  </form>
+                  <form method="post" action="/patients/{{ p.id }}/delete" style="margin: 0;"
+                        onsubmit="return confirm('Delete this patient and all their lab results?');">
+                    <button type="submit" class="btn btn-danger-outline">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="page-subtitle">
+        No patient profiles yet. Use the form on the right to create your first patient chart.
+      </p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">New Patient Profile</h2>
+      </div>
+      <form method="post" action="/patients">
+        <div class="form-row">
+          <label for="patient_full_name">Patient Full Name</label>
+          <input id="patient_full_name" name="full_name" type="text" required placeholder="e.g., Jordan Lee">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="patient_dob">Date of Birth (optional)</label>
+            <input id="patient_dob" name="date_of_birth" type="date">
+          </div>
+          <div class="form-row">
+            <label for="patient_sex">Sex (optional)</label>
+            <select id="patient_sex" name="sex">
+              <option value="">Not specified</option>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="patient_notes">Clinical Notes (optional)</label>
+          <textarea id="patient_notes" name="notes" rows="2" placeholder="Tracking context or care notes"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Create Patient Chart</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

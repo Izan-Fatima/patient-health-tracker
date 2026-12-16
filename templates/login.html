@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Sign In - Patient Health Tracker{% endblock %}
+
+{% block content %}
+<div class="narrow-container">
+  <div class="disclaimer-box" role="note">
+    <strong>Decision Support Notice:</strong> {{ disclaimer }}
+  </div>
+
+  <div class="panel">
+    <div class="tab-bar" role="tablist">
+      <button
+        type="button"
+        class="tab-btn {% if active_tab != 'register' %}active{% endif %}"
+        data-tab-target="login"
+      >Sign In</button>
+      <button
+        type="button"
+        class="tab-btn {% if active_tab == 'register' %}active{% endif %}"
+        data-tab-target="register"
+      >Create Account</button>
+    </div>
+
+    <div data-tab-panel="login" class="{% if active_tab == 'register' %}hidden{% endif %}">
+      <div class="section-kicker">Caregiver &amp; Patient Portal</div>
+      <h1 class="page-title" style="margin-bottom: 4px;">Sign In</h1>
+      <p class="page-subtitle" style="margin-bottom: 16px;">
+        Open your private patient profiles, lab trends, and daily water reminders.
+      </p>
+      {% if login_error %}
+      <div class="alert-error" role="alert">{{ login_error }}</div>
+      {% endif %}
+      <form method="post" action="/login">
+        <div class="form-row">
+          <label for="login_username">Username</label>
+          <input id="login_username" name="username" type="text" required autocomplete="username">
+        </div>
+        <div class="form-row">
+          <label for="login_password">Password</label>
+          <input id="login_password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
+      </form>
+    </div>
+
+    <div data-tab-panel="register" class="{% if active_tab != 'register' %}hidden{% endif %}">
+      <div class="section-kicker">New Private Account</div>
+      <h1 class="page-title" style="margin-bottom: 4px;">Create Account</h1>
+      <p class="page-subtitle" style="margin-bottom: 16px;">
+        All patient profiles, lab values, and uploaded reports stay private to your account.
+      </p>
+      {% if register_error %}
+      <div class="alert-error" role="alert">{{ register_error }}</div>
+      {% endif %}
+      <form method="post" action="/register">
+        <div class="form-row">
+          <label for="reg_full_name">Full Name</label>
+          <input id="reg_full_name" name="full_name" type="text" required>
+        </div>
+        <div class="form-row">
+          <label for="reg_username">Username</label>
+          <input id="reg_username" name="username" type="text" required autocomplete="username">
+          <div class="help-text">At least 3 characters, no spaces.</div>
+        </div>
+        <div class="form-row">
+          <label for="reg_password">Password</label>
+          <input id="reg_password" name="password" type="password" required minlength="6" autocomplete="new-password">
+          <div class="help-text">At least 6 characters.</div>
+        </div>
+        <div class="form-row">
+          <label for="reg_confirm">Confirm Password</label>
+          <input id="reg_confirm" name="confirm_password" type="password" required minlength="6" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

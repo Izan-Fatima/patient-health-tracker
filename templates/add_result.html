@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Add Lab Result - {{ patient.full_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="section-kicker">Lab Entry</div>
+      <h1 class="page-title">Add Lab Result</h1>
+      <p class="page-subtitle">Patient: <strong>{{ patient.full_name }}</strong></p>
+    </div>
+    <div class="action-bar">
+      <a href="/patients/{{ patient.id }}" class="btn">Back to Dashboard</a>
+      <a href="/patients/{{ patient.id }}/upload" class="btn">Upload Report (PDF/Image)</a>
+    </div>
+  </div>
+
+  <div class="grid-sidebar">
+    <!-- Manual Entry Form -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Manual Lab Entry</h2>
+      </div>
+      {% if error %}
+      <div class="alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="/patients/{{ patient.id }}/add">
+        <div class="form-row">
+          <label for="target_patient_id">Patient</label>
+          <select id="target_patient_id" name="target_patient_id">
+            {% for p in patients %}
+            <option value="{{ p.id }}" {% if p.id == patient.id %}selected{% endif %}>{{ p.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label for="test_preset">Lab Test</label>
+          <select id="test_preset" name="test_preset">
+            {% for spec in standard_tests %}
+            <option value="{{ spec.name }}">{{ spec.name }} ({{ spec.unit }})</option>
+            {% endfor %}
+            <option value="__custom__">Custom Test...</option>
+          </select>
+        </div>
+
+        <div id="custom_test_group" class="form-row hidden">
+          <label for="custom_test_name">Custom Test Name</label>
+          <input id="custom_test_name" name="custom_test_name" type="text" placeholder="e.g., Ferritin">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="value">Numeric Result</label>
+            <input id="value" name="value" type="number" step="any" required placeholder="e.g., 95">
+          </div>
+          <div class="form-row">
+            <label for="unit">Unit</label>
+            <input id="unit" name="unit" type="text" required placeholder="e.g., mg/dL">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="ref_low">Reference Low (optional)</label>
+            <input id="ref_low" name="ref_low" type="number" step="any" placeholder="e.g., 70">
+          </div>
+          <div class="form-row">
+            <label for="ref_high">Reference High (optional)</label>
+            <input id="ref_high" name="ref_high" type="number" step="any" placeholder="e.g., 99">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="better_direction">Target Direction</label>
+            <select id="better_direction" name="better_direction">
+              <option value="range">Inside reference range</option>
+              <option value="lower">Lower is better</option>
+              <option value="higher">Higher is better</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="test_date">Test Date</label>
+            <input id="test_date" name="test_date" type="date" value="{{ today }}" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="notes">Notes (optional)</label>
+          <input id="notes" name="notes" type="text" placeholder="e.g., Fasting morning draw">
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Lab Result</button>
+      </form>
+    </section>
+
+    <!-- CSV Seed / Import Card -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">CSV Import &amp; Seed</h2>
+      </div>
+      <p class="page-subtitle" style="margin-bottom: 12px;">
+        Upload a CSV file of past lab results or load sample CSV data to review trend charts.
+      </p>
+      {% if csv_error %}
+      <div class="alert-error" role="alert">{{ csv_error }}</div>
+      {% endif %}
+
+      <form method="post" action="/patients/{{ patient.id }}/import-csv" enctype="multipart/form-data">
+        <div class="form-row">
+          <label for="csv_file">Select CSV File</label>
+          <input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required>
+          <div class="help-text">
+            Required columns: <code>test_name, value, unit, test_date</code>. Optional:
+            <code>ref_low, ref_high, better_direction, notes</code>.
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Import CSV File</button>
+      </form>
+
+      <hr style="border: 0; border-top: 1px solid var(--border-inner); margin: 16px 0;">
+
+      <div class="action-bar">
+        <form method="post" action="/patients/{{ patient.id }}/seed-csv" style="margin: 0; width: 100%;">
+          <button type="submit" class="btn" style="width: 100%;">Seed Sample CSV History (12 Readings)</button>
+        </form>
+        <a href="/sample.csv" class="btn btn-sm" style="width: 100%;">Download Sample CSV Template</a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script id="standard-tests-json" type="application/json">{{ standard_tests | tojson }}</script>
+{% endblock %}

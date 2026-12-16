@@ -1,0 +1,13 @@
+test_name,value,unit,test_date,ref_low,ref_high,better_direction,notes
+HbA1c,7.8,%,2026-06-10,4.0,5.6,lower,Quarterly diabetes panel
+HbA1c,7.3,%,2026-09-12,4.0,5.6,lower,Medication and diet review
+HbA1c,6.8,%,2026-12-05,4.0,5.6,lower,Follow-up panel
+Fasting Glucose,118,mg/dL,2026-06-10,70,99,range,Morning fasting draw
+Fasting Glucose,104,mg/dL,2026-09-12,70,99,range,Morning fasting draw
+Fasting Glucose,95,mg/dL,2026-12-05,70,99,range,Within target range
+LDL Cholesterol,118,mg/dL,2026-06-10,0,99,lower,Lipid panel
+LDL Cholesterol,132,mg/dL,2026-09-12,0,99,lower,Lipid panel
+LDL Cholesterol,144,mg/dL,2026-12-05,0,99,lower,Increased since September
+Systolic Blood Pressure,122,mmHg,2026-06-10,90,120,lower,Clinic check
+Systolic Blood Pressure,120,mmHg,2026-09-12,90,120,lower,Clinic check
+Systolic Blood Pressure,121,mmHg,2026-12-05,90,120,lower,Clinic check

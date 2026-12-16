@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Patient Health Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  {% set path = request.url.path if request is defined else "" %}
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="{% if user %}/patients{% else %}/login{% endif %}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3v10M3 8h10" stroke-linecap="square"/>
+          </svg>
+        </span>
+        <span>Patient Health Tracker</span>
+      </a>
+      {% if user %}
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/patients" class="nav-link {% if path == '/patients' %}active{% endif %}">Patients</a>
+        {% if patient is defined and patient %}
+        <a href="/patients/{{ patient.id }}" class="nav-link {% if path == '/patients/' ~ patient.id %}active{% endif %}">Dashboard</a>
+        <a href="/patients/{{ patient.id }}/add" class="nav-link {% if path.endswith('/add') %}active{% endif %}">Add Result</a>
+        <a href="/patients/{{ patient.id }}/upload" class="nav-link {% if path.endswith('/upload') %}active{% endif %}">Upload Report</a>
+        {% endif %}
+        <span class="nav-divider" aria-hidden="true"></span>
+        <span class="nav-user">{{ user.full_name }}</span>
+        <form method="post" action="/logout" style="margin: 0;">
+          <button type="submit" class="btn btn-sm">Sign Out</button>
+        </form>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Patient Health Tracker &middot; Private patient records</span>
+      <span>Informational trend support only, not a medical diagnosis.</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
