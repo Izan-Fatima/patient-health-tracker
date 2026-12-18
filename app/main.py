@@ -32,11 +32,13 @@ from app.auth import (
 )
 from app.charts import render_test_chart_svg
 from app.csv_import import SAMPLE_CSV_CONTENT, parse_lab_csv
+from app.demo_seed import SAMPLE_DATA_DIR, SAMPLE_REPORT_FILES, seed_demo_patients_and_reports
 from app.hydration import build_water_summary, summarize_patient_row_water
 from app.report_parser import build_sample_lab_pdf_bytes, inspect_uploaded_report
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+TEMPLATES.env.globals["sample_report_files"] = SAMPLE_REPORT_FILES
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 ALLOWED_REPORT_TYPES = {
@@ -312,6 +314,22 @@ def create_patient_submit(
         notes=notes,
     )
     return RedirectResponse(url=f"/patients/{patient_id}", status_code=303)
+
+
+@app.post("/patients/seed-demo")
+def seed_demo_patients_submit(request: Request):
+    user = _require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    counts = seed_demo_patients_and_reports(int(user["id"]))
+    if counts["patients"] == 0:
+        msg = "Demo patients (Jordan Lee, Sam Taylor, Elena Park) are already loaded."
+    else:
+        msg = (
+            f"Loaded {counts['patients']} sample patient(s), "
+            f"{counts['reports']} uploaded report(s), and {counts['results']} lab result(s)."
+        )
+    return RedirectResponse(url=f"/patients?{urlencode({'msg': msg})}", status_code=303)
 
 
 @app.post("/patients/{patient_id}/delete")
@@ -1022,4 +1040,22 @@ def download_sample_report_pdf(request: Request):
         content=build_sample_lab_pdf_bytes(),
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="sample_lab_report.pdf"'},
+    )
+
+
+@app.get("/sample-reports/{filename}")
+def download_sample_report_asset(request: Request, filename: str):
+    user = _require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    meta = SAMPLE_REPORT_FILES.get(filename)
+    if not meta:
+        raise HTTPException(status_code=404, detail="Sample report not found.")
+    fpath = SAMPLE_DATA_DIR / filename
+    if not fpath.exists():
+        raise HTTPException(status_code=404, detail="Sample report file missing.")
+    return Response(
+        content=fpath.read_bytes(),
+        media_type=meta["content_type"],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

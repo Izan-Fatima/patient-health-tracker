@@ -36,6 +36,9 @@
       <div class="action-bar">
         <button type="submit" class="btn btn-primary">Upload &amp; Inspect Report</button>
         <a href="/sample-report.pdf" class="btn btn-sm">Download Sample Lab Report (.pdf)</a>
+        {% for fname, meta in sample_report_files.items() %}
+        <a href="/sample-reports/{{ fname }}" class="btn btn-sm">{{ meta.label }}</a>
+        {% endfor %}
       </div>
     </form>
   </section>

@@ -305,6 +305,42 @@ class PatientHealthTrackerTests(unittest.TestCase):
         self.assertIn("app/main.py", vercel_cfg.get("functions", {}))
         self.assertNotIn("rewrites", vercel_cfg)
 
+    def test_seed_demo_patients_and_sample_report_downloads(self) -> None:
+        client = self._register_and_client("demo_mgr", "Demo Manager")
+        r_seed = client.post("/patients/seed-demo", follow_redirects=True)
+        self.assertEqual(r_seed.status_code, 200)
+        self.assertIn("Loaded 3 sample patient(s)", r_seed.text)
+        self.assertIn("Jordan Lee", r_seed.text)
+        self.assertIn("Sam Taylor", r_seed.text)
+        self.assertIn("Elena Park", r_seed.text)
+
+        # Idempotent second click
+        r_seed2 = client.post("/patients/seed-demo", follow_redirects=True)
+        self.assertEqual(r_seed2.status_code, 200)
+        self.assertIn("already loaded", r_seed2.text)
+
+        # Verify Sam Taylor dashboard + uploaded PDF report preview
+        patients_html = client.get("/patients").text
+        self.assertIn("Sam Taylor", patients_html)
+        r_sam_upload = client.get("/patients/2/upload")
+        self.assertEqual(r_sam_upload.status_code, 200)
+        self.assertIn("sam_taylor_renal_thyroid_report.pdf", r_sam_upload.text)
+        self.assertEqual(client.get("/patients/2/reports/2/file").status_code, 200)
+
+        # Verify sample report download endpoints
+        self.assertEqual(
+            client.get("/sample-reports/jordan_lee_metabolic_report.pdf").status_code,
+            200,
+        )
+        self.assertEqual(
+            client.get("/sample-reports/elena_park_cardio_panel.png").status_code,
+            200,
+        )
+        self.assertEqual(
+            TestClient(app).get("/sample-reports/elena_park_cardio_panel.png", follow_redirects=False).status_code,
+            303,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

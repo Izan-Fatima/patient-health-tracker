@@ -9,6 +9,11 @@
       <h1 class="page-title">Patient Profiles</h1>
       <p class="page-subtitle">Select a patient chart to review lab trends and daily hydration reminders.</p>
     </div>
+    <div class="action-bar">
+      <form method="post" action="/patients/seed-demo" style="margin: 0;">
+        <button type="submit" class="btn btn-subtle">Load Demo Patients &amp; Reports</button>
+      </form>
+    </div>
   </div>
 
   {% if msg %}
@@ -100,7 +105,7 @@
       </div>
       {% else %}
       <p class="page-subtitle">
-        No patient profiles yet. Use the form on the right to create your first patient chart.
+        No patient profiles yet. Create a patient on the right or click <strong>Load Demo Patients &amp; Reports</strong> above to populate 3 sample patients with lab histories and uploaded reports.
       </p>
       {% endif %}
     </section>
