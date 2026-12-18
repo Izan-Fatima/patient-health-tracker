@@ -66,9 +66,17 @@ app = FastAPI(title="Patient Health Tracker", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
+_pg_initialized = False
+
+
 @app.middleware("http")
 async def _ensure_db_middleware(request: Request, call_next):
-    if not db.get_db_path().exists():
+    global _pg_initialized
+    if db.is_postgres():
+        if not _pg_initialized:
+            db.init_db()
+            _pg_initialized = True
+    elif not db.get_db_path().exists():
         db.init_db()
     return await call_next(request)
 
@@ -857,10 +865,11 @@ async def upload_report_submit(
             status_code=400,
         )
 
-    user_upload_dir = db.get_uploads_dir() / str(user_id)
-    user_upload_dir.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{secrets.token_hex(12)}{ext}"
-    (user_upload_dir / stored_filename).write_bytes(file_bytes)
+    if not db.is_postgres():
+        user_upload_dir = db.get_uploads_dir() / str(user_id)
+        user_upload_dir.mkdir(parents=True, exist_ok=True)
+        (user_upload_dir / stored_filename).write_bytes(file_bytes)
 
     report_id = db.create_uploaded_report(
         user_id=user_id,
@@ -869,6 +878,7 @@ async def upload_report_submit(
         stored_filename=stored_filename,
         content_type=canonical_mime,
         file_size=len(file_bytes),
+        file_data=file_bytes,
     )
     review_report = db.get_uploaded_report(user_id, patient_id, report_id)
     reports = db.list_uploaded_reports(user_id, patient_id)
@@ -1012,16 +1022,21 @@ def view_uploaded_report_file(request: Request, patient_id: int, report_id: int)
         raise HTTPException(status_code=401, detail="Authentication required.")
     user_id = int(user["id"])
     _require_patient(user_id, patient_id)
-    report = db.get_uploaded_report(user_id, patient_id, report_id)
+    report = db.get_uploaded_report_with_data(user_id, patient_id, report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Report not found.")
 
-    fpath = db.get_uploads_dir() / str(user_id) / report["stored_filename"]
-    if not fpath.exists():
-        raise HTTPException(status_code=404, detail="Report file missing from storage.")
+    raw_bytes = report.get("file_data")
+    if raw_bytes is not None:
+        content = bytes(raw_bytes)
+    else:
+        fpath = db.get_uploads_dir() / str(user_id) / report["stored_filename"]
+        if not fpath.exists():
+            raise HTTPException(status_code=404, detail="Report file missing from storage.")
+        content = fpath.read_bytes()
 
     return Response(
-        content=fpath.read_bytes(),
+        content=content,
         media_type=report["content_type"],
         headers={
             "Content-Disposition": f'inline; filename="{report["original_filename"]}"',

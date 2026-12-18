@@ -40,11 +40,12 @@ def _store_sample_report_file(
     src = SAMPLE_DATA_DIR / filename
     raw_bytes = src.read_bytes()
     ext = src.suffix.lower()
-
-    user_upload_dir = db.get_uploads_dir() / str(user_id)
-    user_upload_dir.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{secrets.token_hex(12)}{ext}"
-    (user_upload_dir / stored_filename).write_bytes(raw_bytes)
+
+    if not db.is_postgres():
+        user_upload_dir = db.get_uploads_dir() / str(user_id)
+        user_upload_dir.mkdir(parents=True, exist_ok=True)
+        (user_upload_dir / stored_filename).write_bytes(raw_bytes)
 
     report_id = db.create_uploaded_report(
         user_id=user_id,
@@ -53,6 +54,7 @@ def _store_sample_report_file(
         stored_filename=stored_filename,
         content_type=content_type,
         file_size=len(raw_bytes),
+        file_data=raw_bytes,
     )
     inspection = inspect_uploaded_report(raw_bytes, filename, content_type)
     return report_id, inspection.get("rows", [])

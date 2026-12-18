@@ -341,6 +341,39 @@ class PatientHealthTrackerTests(unittest.TestCase):
             303,
         )
 
+    def test_postgres_helpers_and_report_db_blob_fallback(self) -> None:
+        self.assertEqual(
+            db.adapt_sql("SELECT * FROM users WHERE id = ? AND username = ?", True),
+            "SELECT * FROM users WHERE id = %s AND username = %s",
+        )
+        prev_url = os.environ.pop("DATABASE_URL", None)
+        try:
+            self.assertFalse(db.is_postgres())
+            os.environ["DATABASE_URL"] = "postgresql://user:pass@host/db"
+            self.assertTrue(db.is_postgres())
+        finally:
+            os.environ.pop("DATABASE_URL", None)
+            if prev_url is not None:
+                os.environ["DATABASE_URL"] = prev_url
+
+        client = self._register_and_client("blob_user", "Blob User")
+        r_pat = client.post("/patients", data={"full_name": "Blob Patient"}, follow_redirects=False)
+        pid = r_pat.headers["location"].split("/")[-1]
+        pdf_bytes = build_sample_lab_pdf_bytes()
+        r_up = client.post(
+            f"/patients/{pid}/upload",
+            files={"report_file": ("blob_check.pdf", pdf_bytes, "application/pdf")},
+        )
+        self.assertEqual(r_up.status_code, 200)
+
+        # Delete disk copy; file endpoint should still serve bytes from DB file_data
+        uploads_dir = db.get_uploads_dir()
+        for f in uploads_dir.rglob("*.pdf"):
+            f.unlink()
+        r_file = client.get(f"/patients/{pid}/reports/1/file")
+        self.assertEqual(r_file.status_code, 200)
+        self.assertEqual(r_file.content, pdf_bytes)
+
 
 if __name__ == "__main__":
     unittest.main()
